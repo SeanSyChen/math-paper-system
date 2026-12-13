@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基于大模型的小学数学自动组卷系统</title>
+<style>
+:root{--ink:#16213a;--sub:#5b667c;--line:#e4e9f2;--bg:#f6f8fc;--brand:#2f5bd8;--ok:#2f8f5b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+font-family:"PingFang SC","Microsoft YaHei","Segoe UI",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 72px}
+header{background:linear-gradient(135deg,#1d2f66,#2f5bd8 55%,#4d8ef7);color:#fff;padding:64px 20px 56px}
+header .wrap{padding-bottom:0}
+h1{font-size:34px;margin:0 0 12px;letter-spacing:.5px}
+.lede{font-size:16px;opacity:.93;max-width:760px;margin:0}
+.badge{display:inline-block;margin-top:22px;background:rgba(255,255,255,.16);
+border:1px solid rgba(255,255,255,.35);padding:6px 14px;border-radius:999px;font-size:13px}
+section{background:#fff;border:1px solid var(--line);border-radius:16px;padding:28px 30px;
+margin-top:22px;box-shadow:0 6px 22px rgba(23,42,84,.05)}
+h2{font-size:21px;margin:0 0 6px}
+h2 .en{font-size:12px;color:var(--sub);font-weight:400;margin-left:8px;letter-spacing:1px}
+.sub{color:var(--sub);font-size:14px;margin:0 0 20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.card{background:linear-gradient(180deg,#f7f9ff,#fff);border:1px solid var(--line);
+border-radius:12px;padding:16px 18px}
+.card b{display:block;font-size:26px;color:var(--brand)}
+.card span{font-size:13px;color:var(--sub)}
+.layer{display:flex;gap:16px;align-items:center;border:1px dashed #c9d6ef;border-radius:12px;
+padding:14px 18px;margin-bottom:10px;background:#fbfcff}
+.layer-name{min-width:210px;font-weight:600}
+.layer-name span{display:block;font-weight:400;font-size:12px;color:var(--sub)}
+.layer-desc{font-size:14px;color:var(--sub)}
+.step{display:flex;gap:14px;padding:12px 0;border-bottom:1px solid #eef1f7}
+.step:last-child{border-bottom:0}
+.step-no{flex:0 0 26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;
+font-size:13px;display:flex;align-items:center;justify-content:center;margin-top:3px}
+.step-t{font-weight:600}
+.step-d{font-size:14px;color:var(--sub)}
+.paper{border:1px solid var(--line);border-radius:12px;padding:26px 28px;background:#fff}
+.paper-title{text-align:center;font-size:22px;font-weight:700;margin-bottom:4px}
+.paper-sub{text-align:center;color:var(--sub);font-size:13px;margin-bottom:22px}
+.sec{font-size:15px;margin:22px 0 10px;border-left:4px solid var(--brand);padding-left:10px}
+.sec-sub{font-weight:400;color:var(--sub);font-size:12px;margin-left:8px}
+.q{padding:8px 0 4px}
+.q-head{font-size:15px}
+.opts{display:flex;flex-wrap:wrap;gap:10px 26px;padding:4px 0 2px 20px;font-size:14px;color:#333}
+details{margin:2px 0 6px 20px}
+summary{cursor:pointer;font-size:13px;color:var(--brand)}
+.ans{font-size:13.5px;background:#f5f8ff;border-radius:8px;padding:10px 12px;margin-top:6px}
+.meta{color:var(--sub);font-size:12px}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{background:#f4f7fd;color:var(--sub);font-weight:600;font-size:13px}
+tr.best td{background:#f2fbf5;font-weight:600}
+.bars{margin-top:6px}
+.bar-row{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px}
+.bar-label{flex:0 0 96px;color:var(--sub)}
+.bar-track{flex:1;height:10px;background:#eef2f9;border-radius:999px;overflow:hidden}
+.bar-fill{display:block;height:100%;border-radius:999px}
+.bar-val{flex:0 0 62px;text-align:right;color:var(--sub)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:26px}
+pre{background:#0f172a;color:#e6edf7;padding:16px 18px;border-radius:10px;overflow-x:auto;
+font-size:13px;line-height:1.65}
+.note{font-size:13px;color:var(--sub);border-left:3px solid #f0b429;background:#fffaf0;
+padding:12px 14px;border-radius:8px}
+footer{text-align:center;color:var(--sub);font-size:12.5px;margin-top:28px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}.layer{flex-direction:column;
+align-items:flex-start;gap:6px}.layer-name{min-width:0}h1{font-size:26px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>基于大模型的小学数学自动组卷系统</h1>
+    <p class="lede">把大语言模型的动态命题能力与传统组卷的约束控制机制结合：
+    依据知识点与难度分布生成试题，经自动校验后由遗传算法完成多约束组卷，
+    支持答案解析展示与 Word / PDF 导出。</p>
+    <div class="badge">成果展示页 · 数据由系统真实生成 · 生成于 2026-12-13</div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section>
+    <h2>系统概览<span class="en">OVERVIEW</span></h2>
+    <p class="sub">湖南第一师范学院 计算机学院 · 数据科学与大数据技术 · 毕业设计</p>
+    <div class="cards">
+      <div class="card"><b>302</b><span>核心知识点</span></div>
+      <div class="card"><b>63</b><span>教材单元</span></div>
+      <div class="card"><b>3–6</b><span>覆盖年级</span></div>
+      <div class="card"><b>5</b><span>题型（选择/填空/判断/计算/应用）</span></div>
+      <div class="card"><b>74</b><span>本套样例试卷总分</span></div>
+      <div class="card"><b>0.23s</b><span>组卷耗时</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>系统总体架构<span class="en">ARCHITECTURE</span></h2>
+    <p class="sub">四层分层架构，前端交互、业务调度、模型能力与数据存储相互解耦</p>
+    <div class='layer'><div class='layer-name'>用户交互层<span>Streamlit 页面</span></div><div class='layer-desc'>参数配置 · 试卷预览 · 答案解析 · 一键导出</div></div><div class='layer'><div class='layer-name'>业务逻辑层<span>Python + FastAPI</span></div><div class='layer-desc'>参数解析 · 组卷调度 · 试题校验 · 接口服务</div></div><div class='layer'><div class='layer-name'>大模型能力层<span>豆包开放 API</span></div><div class='layer-desc'>试题生成 · 答案计算 · 解析生成 · 失败回退</div></div><div class='layer'><div class='layer-name'>数据层<span>SQLite</span></div><div class='layer-desc'>知识点体系 · 试题库 · 试卷与组卷指标</div></div>
+  </section>
+
+  <section>
+    <h2>组卷流程<span class="en">PIPELINE</span></h2>
+    <p class="sub">从参数输入到试卷导出的完整链路</p>
+    <div class='step'><div class='step-no'>1</div><div><div class='step-t'>参数拆解</div><div class='step-d'>把年级、知识点、题型题量、难度分布拆成细粒度题量分配矩阵</div></div></div><div class='step'><div class='step-no'>2</div><div><div class='step-t'>批量生成</div><div class='step-d'>按五类题型提示模板并发调用大模型，每题附可复算算式</div></div></div><div class='step'><div class='step-no'>3</div><div><div class='step-t'>自动校验</div><div class='step-d'>结构检查、答案复算、知识点匹配、题干完整性、相似度去重</div></div></div><div class='step'><div class='step-no'>4</div><div><div class='step-t'>遗传算法组卷</div><div class='step-d'>以覆盖率、难度分布、质量、多样性与总分为适应度搜索最优组合</div></div></div><div class='step'><div class='step-no'>5</div><div><div class='step-t'>预览导出</div><div class='step-d'>在线预览答案与解析，导出 Word / PDF 试卷</div></div></div>
+  </section>
+
+  <section>
+    <h2>样例试卷<span class="en">SAMPLE PAPER</span></h2>
+    <p class="sub">由系统按“四年级上册 + 默认难度分布”自动生成的完整试卷，
+    点击“答案与解析”可展开查看自动校验结果</p>
+    <div class="paper">
+      <div class="paper-title">四年级上册数学单元测试卷（自动生成）</div>
+      <div class="paper-sub">时间：60 分钟　满分：
+      74 分　共 25 题　
+      知识点覆盖率 88.9%　
+      校验通过率 78.0%</div>
+      <h4 class='sec'>一、选择题<span class='sec-sub'>每小题 2 分，共 16 分</span></h4><div class='q'><div class='q-head'><b>1.</b> <span>31620 读作（　）。</span></div><div class='opts'><span>A. 三万一千六百二</span><span>B. 31620万</span><span>C. 31620千</span><span>D. 三万一千六百二十</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>D<br><b>解析：</b>31620 读作：三万一千六百二十。<br><span class='meta'>知识点：整万数的改写　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>2.</b> <span>39714 读作（　）。</span></div><div class='opts'><span>A. 三万九千七百一十四</span><span>B. 三万九千七百一十</span><span>C. 39714万</span><span>D. 39714千</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>A<br><b>解析：</b>39714 读作：三万九千七百一十四。<br><span class='meta'>知识点：亿以内数的读法　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>3.</b> <span>2 平方米=（　）平方分米。</span></div><div class='opts'><span>A. 20平方分米</span><span>B. 200平方分米</span><span>C. 2000平方分米</span><span>D. 201平方分米</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>B<br><b>解析：</b>1 平方米=100 平方分米，2 平方米=200 平方分米。<br><span class='meta'>知识点：公顷的认识　难度：中等　质量分：76.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>4.</b> <span>6 平方米=（　）平方分米。</span></div><div class='opts'><span>A. 6000平方分米</span><span>B. 601平方分米</span><span>C. 600平方分米</span><span>D. 60平方分米</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>C<br><b>解析：</b>1 平方米=100 平方分米，6 平方米=600 平方分米。<br><span class='meta'>知识点：公顷的认识　难度：中等　质量分：76.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>5.</b> <span>7 平方千米=（　）公顷。</span></div><div class='opts'><span>A. 70公顷</span><span>B. 7000公顷</span><span>C. 700公顷</span><span>D. 701公顷</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>C<br><b>解析：</b>1 平方千米=100 公顷，7 平方千米=700 公顷。<br><span class='meta'>知识点：平方千米的认识　难度：提升　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>6.</b> <span>9989 中，数字 9 在（　）位上。</span></div><div class='opts'><span>A. 90</span><span>B. 百</span><span>C. 10</span><span>D. 0.9</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>B<br><b>解析：</b>9989 中，从右往左第 3 位是9，在百位上，表示 9 个百。<br><span class='meta'>知识点：亿以上数的认识　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>7.</b> <span>7311 中，数字 3 在（　）位上。</span></div><div class='opts'><span>A. 百</span><span>B. 4</span><span>C. 0.3</span><span>D. 30</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>A<br><b>解析：</b>7311 中，从右往左第 3 位是3，在百位上，表示 3 个百。<br><span class='meta'>知识点：亿以内数的认识　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>8.</b> <span>8 平方米=（　）平方分米。</span></div><div class='opts'><span>A. 801平方分米</span><span>B. 80平方分米</span><span>C. 8000平方分米</span><span>D. 800平方分米</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>D<br><b>解析：</b>1 平方米=100 平方分米，8 平方米=800 平方分米。<br><span class='meta'>知识点：平方千米的认识　难度：提升　质量分：88.0　校验：通过</span></div></details></div><h4 class='sec'>二、填空题<span class='sec-sub'>每小题 2 分，共 12 分</span></h4><div class='q'><div class='q-head'><b>1.</b> <span>43125 读作（　）。</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>四万三千一百二十五<br><b>解析：</b>43125 读作：四万三千一百二十五。<br><span class='meta'>知识点：亿以内数的写法　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>2.</b> <span>1188 中，数字 1 在（　）位上。</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>百<br><b>解析：</b>1188 中，从右往左第 3 位是1，在百位上，表示 1 个百。<br><span class='meta'>知识点：亿以内数的认识　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>3.</b> <span>8293 中，数字 2 在（　）位上。</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>百<br><b>解析：</b>8293 中，从右往左第 3 位是2，在百位上，表示 2 个百。<br><span class='meta'>知识点：数的产生与十进制计数法　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>4.</b> <span>8801 中，数字 0 在（　）位上。</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>十<br><b>解析：</b>8801 中，从右往左第 2 位是0，在十位上，表示 0 个十。<br><span class='meta'>知识点：数的产生与十进制计数法　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>5.</b> <span>1697 中，数字 6 在（　）位上。</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>百<br><b>解析：</b>1697 中，从右往左第 3 位是6，在百位上，表示 6 个百。<br><span class='meta'>知识点：亿以内数的认识　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>6.</b> <span>34596 读作（　）。</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>三万四千五百九十六<br><b>解析：</b>34596 读作：三万四千五百九十六。<br><span class='meta'>知识点：亿以内数的写法　难度：基础　质量分：100.0　校验：通过</span></div></details></div><h4 class='sec'>三、判断题<span class='sec-sub'>每小题 2 分，共 8 分</span></h4><div class='q'><div class='q-head'><b>1.</b> <span>180 - 21 - 61 = 980度。（　）</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>错误<br><b>解析：</b>三角形内角和是 180°，第三个角是 180°-21°-61°=98°。<br><span class='meta'>知识点：角的分类　难度：中等　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>2.</b> <span>90 - 81 = 90度。（　）</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>错误<br><b>解析：</b>直角三角形两个锐角的和是 90°，另一个锐角是 90°-81°=9°。<br><span class='meta'>知识点：线段、直线、射线　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>3.</b> <span>28 × 22 × 3 = 18480盒。（　）</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>错误<br><b>解析：</b>先算 28×22=616，再算 616×3=1848。<br><span class='meta'>知识点：因数中间或末尾有 0 的乘法　难度：提升　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>4.</b> <span>180 - 50 - 73 = 570度。（　）</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>错误<br><b>解析：</b>三角形内角和是 180°，第三个角是 180°-50°-73°=57°。<br><span class='meta'>知识点：角的分类　难度：中等　质量分：88.0　校验：通过</span></div></details></div><h4 class='sec'>四、计算题<span class='sec-sub'>每小题 5 分，共 20 分</span></h4><div class='q'><div class='q-head'><b>1.</b> <span>计算：369 × 13</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>4797<br><b>解析：</b>369×13=4797。<br><span class='meta'>知识点：三位数乘两位数的笔算　难度：中等　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>2.</b> <span>计算：3 平方米</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>300<br><b>解析：</b>1 平方米=100 平方分米，3 平方米=300 平方分米。<br><span class='meta'>知识点：面积单位间的换算　难度：基础　质量分：100.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>3.</b> <span>计算：153 × 13</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>1989<br><b>解析：</b>153×13=1989。<br><span class='meta'>知识点：三位数乘两位数的笔算　难度：中等　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>4.</b> <span>计算：90 - 55</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>35<br><b>解析：</b>直角三角形两个锐角的和是 90°，另一个锐角是 90°-55°=35°。<br><span class='meta'>知识点：角的度量　难度：基础　质量分：100.0　校验：通过</span></div></details></div><h4 class='sec'>五、应用题<span class='sec-sub'>每小题 6 分，共 18 分</span></h4><div class='q'><div class='q-head'><b>1.</b> <span>一块直角三角形木板的一个锐角是 38°，另一个锐角是多少度？</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>52度<br><b>解析：</b>直角三角形两个锐角的和是 90°，另一个锐角是 90°-38°=52°。<br><span class='meta'>知识点：画角　难度：基础　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>2.</b> <span>每本练习本 235 元，买 45 本一共需要多少元？</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>10575元<br><b>解析：</b>总价=单价×数量，235×45=10575（元）。<br><span class='meta'>知识点：单价、数量和总价　难度：提升　质量分：88.0　校验：通过</span></div></details></div><div class='q'><div class='q-head'><b>3.</b> <span>每盒铅笔 132 支，买 25 盒一共有多少支？</span></div><details><summary>答案与解析</summary><div class='ans'><b>答案：</b>3300支<br><b>解析：</b>132×25=3300。<br><span class='meta'>知识点：三位数乘两位数的笔算　难度：中等　质量分：100.0　校验：通过</span></div></details></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>实验数据<span class="en">EXPERIMENTS</span></h2>
+    <p class="sub">试题生成质量评估与三种组卷方式对比（相同候选题库、相同组卷要求）</p>
+    <h3 style="font-size:15px;margin:8px 0 6px">组卷效果对比</h3>
+    <div class='tbl'><table><thead><tr><th>覆盖率</th><th>难度偏差</th><th>知识点重复率</th><th>总分</th><th>适应度</th><th>方法</th><th>耗时(s)</th></tr></thead><tbody><tr><td>0.576</td><td>0.22</td><td>0.424</td><td>100</td><td>0.702</td><td>传统随机组卷</td><td>0.0</td></tr><tr><td>0.667</td><td>0.15</td><td>0.333</td><td>100</td><td>0.781</td><td>贪心组卷</td><td>0.0</td></tr><tr class='best'><td>0.818</td><td>0.01</td><td>0.182</td><td>100</td><td>0.889</td><td>本文方法（大模型/规则生成+GA）</td><td>0.069</td></tr></tbody></table></div>
+    <h3 style='font-size:15px;margin:18px 0 6px'>综合适应度（越高越好）</h3><div class='bars'><div class='bar-row'><span class='bar-label'>传统随机组卷</span><span class='bar-track'><span class='bar-fill' style='width:79%;background:#2f8f5b'></span></span><span class='bar-val'>70.2分</span></div><div class='bar-row'><span class='bar-label'>贪心组卷</span><span class='bar-track'><span class='bar-fill' style='width:88%;background:#2f8f5b'></span></span><span class='bar-val'>78.1分</span></div><div class='bar-row'><span class='bar-label'>本文方法（大模型/规则生成+GA）</span><span class='bar-track'><span class='bar-fill' style='width:100%;background:#2f8f5b'></span></span><span class='bar-val'>88.9分</span></div></div>
+    <h3 style="font-size:15px;margin:18px 0 6px">试题生成质量</h3>
+    <div class='tbl'><table><thead><tr><th>样本量</th><th>答案正确率</th><th>知识点匹配率</th><th>难度估计一致率</th><th>平均质量分</th><th>平均生成耗时(s)</th></tr></thead><tbody><tr><td>320</td><td>100.0</td><td>73.1</td><td>41.9</td><td>89.3</td><td>0.0</td></tr></tbody></table></div>
+    <h3 style="font-size:15px;margin:18px 0 6px">系统性能</h3>
+    <div class='tbl'><table><thead><tr><th>题量</th><th>总分</th><th>总耗时(s)</th><th>生成耗时(s)</th><th>GA耗时(s)</th><th>候选数</th><th>通过率(%)</th><th>覆盖率</th></tr></thead><tbody><tr><td>16</td><td>46.0</td><td>0.16</td><td>0.0</td><td>0.04</td><td>32</td><td>87.5</td><td>100.0</td></tr><tr><td>33</td><td>100.0</td><td>0.31</td><td>0.0</td><td>0.06</td><td>66</td><td>90.9</td><td>90.9</td></tr><tr><td>49</td><td>146.0</td><td>0.49</td><td>0.0</td><td>0.09</td><td>98</td><td>83.7</td><td>86.7</td></tr></tbody></table></div>
+    <p class="note">以上数据由本地规则生成器（provider=mock）产出，用于功能与算法验证；
+    接入豆包大模型后可用同一脚本重新生成实验报告。</p>
+  </section>
+
+  <section>
+    <h2>知识点覆盖<span class="en">KNOWLEDGE BASE</span></h2>
+    <p class="sub">依据《义务教育数学课程标准（2022 年版）》与人教版教材梳理，四级层级结构</p>
+    <div class="grid2">
+      <div><h3 style="font-size:14px;color:var(--sub)">各册知识点数量</h3><div class='bars'><div class='bar-row'><span class='bar-label'>三年级上册</span><span class='bar-track'><span class='bar-fill' style='width:100%;background:#3b6cf6'></span></span><span class='bar-val'>49 个</span></div><div class='bar-row'><span class='bar-label'>三年级下册</span><span class='bar-track'><span class='bar-fill' style='width:78%;background:#3b6cf6'></span></span><span class='bar-val'>38 个</span></div><div class='bar-row'><span class='bar-label'>五年级上册</span><span class='bar-track'><span class='bar-fill' style='width:71%;background:#3b6cf6'></span></span><span class='bar-val'>35 个</span></div><div class='bar-row'><span class='bar-label'>五年级下册</span><span class='bar-track'><span class='bar-fill' style='width:80%;background:#3b6cf6'></span></span><span class='bar-val'>39 个</span></div><div class='bar-row'><span class='bar-label'>六年级上册</span><span class='bar-track'><span class='bar-fill' style='width:69%;background:#3b6cf6'></span></span><span class='bar-val'>34 个</span></div><div class='bar-row'><span class='bar-label'>六年级下册</span><span class='bar-track'><span class='bar-fill' style='width:63%;background:#3b6cf6'></span></span><span class='bar-val'>31 个</span></div><div class='bar-row'><span class='bar-label'>四年级上册</span><span class='bar-track'><span class='bar-fill' style='width:76%;background:#3b6cf6'></span></span><span class='bar-val'>37 个</span></div><div class='bar-row'><span class='bar-label'>四年级下册</span><span class='bar-track'><span class='bar-fill' style='width:80%;background:#3b6cf6'></span></span><span class='bar-val'>39 个</span></div></div></div>
+      <div><h3 style="font-size:14px;color:var(--sub)">各领域知识点数量</h3><div class='bars'><div class='bar-row'><span class='bar-label'>数与代数</span><span class='bar-track'><span class='bar-fill' style='width:100%;background:#e0851f'></span></span><span class='bar-val'>186 个</span></div><div class='bar-row'><span class='bar-label'>图形与几何</span><span class='bar-track'><span class='bar-fill' style='width:48%;background:#e0851f'></span></span><span class='bar-val'>89 个</span></div><div class='bar-row'><span class='bar-label'>综合与实践</span><span class='bar-track'><span class='bar-fill' style='width:8%;background:#e0851f'></span></span><span class='bar-val'>14 个</span></div><div class='bar-row'><span class='bar-label'>统计与概率</span><span class='bar-track'><span class='bar-fill' style='width:7%;background:#e0851f'></span></span><span class='bar-val'>13 个</span></div></div></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>本地运行<span class="en">RUN LOCALLY</span></h2>
+    <p class="sub">本页为静态展示，真实的参数化组卷需要在本机启动 Python 服务</p>
+<pre>cd 小学数学自动组卷系统
+py -m pip install -r requirements.txt      # 首次安装依赖
+.\start.ps1                                # 启动后端 8000 + 前端 8501</pre>
+    <p class="note">配置豆包大模型：复制 .env.example 为 .env，填写 ARK_API_KEY 与 ARK_MODEL，
+    并把 LLM_PROVIDER 改为 doubao；未配置时自动使用本地规则生成器。</p>
+  </section>
+
+  <footer>基于大模型的小学数学自动组卷系统 · 静态成果展示页 · 2026</footer>
+</div>
+</body>
+</html>
